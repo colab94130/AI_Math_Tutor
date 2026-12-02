@@ -6,16 +6,77 @@
     <title>AI Math Tutor</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-   <script>
-    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] } };
-    </script> 
+    <script>
+        window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] } };
+    </script>
     <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
     <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <style>
         :root { --primary-green: #2E7D32; --input-bg: #E8F5E9; }
         body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; font-family: sans-serif; }
-        .navbar { height: 70px; border-bottom: 1px solid #eee; }
+        .navbar { height: 70px; border-bottom: 1px solid #eee; background: #fff; }
+
+        /* 現代化頂部導航按鈕（無底線） */
+        .nav-pill-btn {
+            background: transparent;
+            border: none;
+            color: #444;
+            font-weight: 600;
+            padding: 8px 18px;
+            border-radius: 20px;
+            transition: all 0.2s ease;
+            text-decoration: none;
+            font-size: 0.98rem;
+        }
+        .nav-pill-btn:hover { background: var(--input-bg); color: var(--primary-green); }
+        .nav-pill-btn.active { background: var(--primary-green); color: #fff; }
+
+        /* 考卷百葉夾子導航列 */
+        .folder-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding-bottom: 16px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #c8e6c9;
+            align-items: center;
+        }
+        .folder-tab {
+            background: #fff;
+            border: 1.5px solid #a5d6a7;
+            color: var(--primary-green);
+            padding: 7px 18px;
+            border-radius: 20px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 0.95rem;
+        }
+        .folder-tab:hover { background: #c8e6c9; }
+        .folder-tab.active { background: var(--primary-green); color: #fff; border-color: var(--primary-green); }
+        .folder-tab-add {
+            background: transparent;
+            border: 1.5px dashed var(--primary-green);
+            color: var(--primary-green);
+            padding: 7px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 0.95rem;
+        }
+        .folder-tab-add:hover { background: #fff; }
+        .score-badge {
+            background: #e8f5e9;
+            color: var(--primary-green);
+            border: 1px solid #a5d6a7;
+            font-weight: bold;
+            padding: 3px 12px;
+            border-radius: 15px;
+            font-size: 0.9rem;
+        }
+
         .content-wrapper { flex: 1; overflow-y: auto; padding: 20px; }
         .welcome-section { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; text-align: center; }
         .result-card, .log-container { max-width: 900px; margin: 0 auto 100px; background: var(--input-bg); border-radius: 25px; padding: 35px; display: none; }
@@ -27,10 +88,14 @@
         .input-capsule { max-width: 1000px; margin: 0 auto; background: var(--input-bg); border-radius: 40px; padding: 12px 30px; display: flex; align-items: center; }
         textarea { flex: 1; background: transparent; border: none; outline: none; font-size: 1.2rem; resize: none; }
         .icon-btn { color: var(--primary-green); cursor: pointer; font-size: 2rem !important; margin: 0 10px; }
-        .user-pill { display: none; background: var(--input-bg); padding: 5px 15px; border-radius: 20px; color: var(--primary-green); font-weight: bold; }
-        #loader { text-align: center; color: var(--primary-green); display: none; margin-bottom: 8px; }
-        .history-thumbnail { max-height: 100px; max-width: 100%; object-fit: contain; cursor: pointer; border: 1px solid #ddd; border-radius: 8px; margin-top: 10px; }
+        .user-pill { display: none; background: var(--input-bg); padding: 6px 16px; border-radius: 20px; color: var(--primary-green); font-weight: bold; }
+        #loader { text-align: center; color: var(--primary-green); display: none; margin-bottom: 8px; font-weight: bold; }
+        .history-thumbnail { max-height: 150px; max-width: 100%; object-fit: contain; cursor: pointer; border: 1px solid #ddd; border-radius: 8px; margin-top: 10px; }
         .modal-img-fullscreen { max-width: 100%; max-height: 80vh; object-fit: contain; }
+        .stream-block p { margin-bottom: 0.5rem; }
+        .stream-active { white-space: pre-wrap; color: #333; }
+        .chat-turn-card { background: white; border-radius: 18px; padding: 25px; margin-bottom: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border-left: 5px solid var(--primary-green); }
+        .user-query-box { background: #f4f9f4; border-radius: 12px; padding: 12px 16px; margin-bottom: 15px; }
     </style>
 </head>
 <body>
@@ -40,29 +105,35 @@
         <span class="material-icons me-2" style="color: var(--primary-green);">auto_stories</span>
         <b style="color: var(--primary-green);">AI Math Tutor</b>
     </a>
-    <div class="ms-auto d-flex align-items-center">
-        <button class="btn btn-link text-success" onclick="checkLoginForQuiz()">智慧出題</button>
-        <button class="btn btn-link text-success ms-2" onclick="checkLoginForLog()">學習日誌</button>
-        <button id="loginBtn" class="btn btn-success ms-3" data-bs-toggle="modal" data-bs-target="#loginModal">登入</button>
-        <div id="userPill" class="user-pill ms-3"><span id="navUserName"></span></div>
+    <div class="ms-auto d-flex align-items-center gap-2">
+        <button id="nav-home" class="nav-pill-btn active" onclick="showPage('home')">首頁</button>
+        <button id="nav-quiz" class="nav-pill-btn" onclick="checkLoginForQuiz()">智慧出題</button>
+        <button id="nav-log" class="nav-pill-btn" onclick="checkLoginForLog()">考卷百葉夾</button>
+        <button id="loginBtn" class="btn btn-success rounded-pill px-4 ms-2" data-bs-toggle="modal" data-bs-target="#loginModal">登入</button>
+        <div id="userPill" class="user-pill ms-2"><span id="navUserName"></span></div>
     </div>
 </nav>
 
 <div class="content-wrapper" id="scroll-area">
     <div id="home-page" class="welcome-section">
         <h1 id="userGreeting" class="display-3 fw-bold" style="color: var(--primary-green);">您好！</h1>
-        <p class="fs-4 text-secondary">請輸入題目或點擊「+」拍照解題</p>
+        <p class="fs-4 text-secondary">請輸入題目或點擊「+」拍照解題（支援一次選取多張圖片）</p>
     </div>
     
     <div id="result-page" class="result-card">
-        <h3 style="color: var(--primary-green);">解題報告</h3>
-        <div id="translatedEq" class="text-secondary small mb-3"></div>
-        <hr>
-        <div id="explanationText" style="line-height: 1.8; white-space: pre-wrap;"></div>
+        <h3 style="color: var(--primary-green);" class="mb-4">解題紀錄（本次對話）</h3>
+        <div id="chatFeed"></div>
     </div>
     
+    <!-- 考卷百葉夾主容器 -->
     <div id="log-page" class="log-container">
-        <h3 style="color: var(--primary-green);" class="mb-4">您的學習紀錄</h3>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h3 style="color: var(--primary-green);" class="mb-0" id="folderPageTitle">您的學習紀錄</h3>
+            <button id="openUploadExamBtn" class="btn btn-success rounded-pill px-3" style="display:none;" onclick="openUploadExamModal()">＋ 上傳考卷</button>
+        </div>
+        <!-- 百葉夾科目導航列 -->
+        <div id="folderNav" class="folder-tabs"></div>
+        <!-- 內容顯示區 -->
         <div id="logContent"></div>
     </div>
 
@@ -82,8 +153,8 @@
 <div class="bottom-container" id="bottom-bar">
     <div id="loader">思考中...</div>
     <div class="input-capsule">
-        <span class="material-icons icon-btn" onclick="document.getElementById('fileInput').click()">add</span>
-        <input type="file" id="fileInput" style="display:none;" accept="image/*" onchange="uploadImage(this)">
+        <span class="material-icons icon-btn" onclick="document.getElementById('fileInput').click()" title="上傳圖片（可多選）">add</span>
+        <input type="file" id="fileInput" style="display:none;" accept="image/*" multiple onchange="uploadImages(this)">
         <textarea id="mathInput" rows="1" placeholder="輸入題目..."></textarea>
         <span class="material-icons icon-btn" onclick="askTutor()">send</span>
     </div>
@@ -95,6 +166,55 @@
         <button id="quizSubmitBtn" class="btn btn-primary w-100 fs-5 rounded-pill" style="display:none;" onclick="submitQuiz()">送出解答給 AI 批改</button>
     </div>
 </div>
+
+<!-- 新增科目 Modal -->
+<div class="modal fade" id="addSubjectModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content p-4" style="border-radius:20px;">
+            <h5 class="fw-bold text-success mb-3">新增百葉夾科目</h5>
+            <input type="text" id="newSubjectName" class="form-control mb-3" placeholder="例如：數學、理化、英文...">
+            <button class="btn btn-success w-100 rounded-pill" onclick="handleAddSubject()">確定新增</button>
+        </div>
+    </div>
+</div>
+
+<!-- 上傳考卷 Modal -->
+<div class="modal fade" id="uploadExamModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content p-4" style="border-radius:20px;">
+            <h5 class="fw-bold text-success mb-3">上傳考卷至「<span id="uploadTargetSubject"></span>」</h5>
+            <div class="mb-2">
+                <label class="form-label small fw-bold">考卷圖片（必填）</label>
+                <input type="file" id="examFileInput" class="form-control form-control-sm" accept="image/*" onchange="previewExamUpload(this)">
+                <div id="examUploadPreview" class="mt-2 text-center"></div>
+            </div>
+            <div class="mb-2">
+                <label class="form-label small fw-bold">考卷名稱（必填）</label>
+                <input type="text" id="examTitle" class="form-control" placeholder="例如：第一次段考、第一章小考">
+            </div>
+            <div class="row g-2 mb-2">
+                <div class="col-6">
+                    <label class="form-label small fw-bold">分數</label>
+                    <input type="text" id="examScore" class="form-control" placeholder="例如：95">
+                </div>
+                <div class="col-6">
+                    <label class="form-label small fw-bold">日期</label>
+                    <input type="date" id="examDate" class="form-control">
+                </div>
+            </div>
+            <div class="mb-2">
+                <label class="form-label small fw-bold">單元</label>
+                <input type="text" id="examUnit" class="form-control" placeholder="例如：1-1 乘法公式">
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">備註（選填）</label>
+                <textarea id="examNote" class="form-control" rows="2" placeholder="記錄錯題心得或檢討..." style="font-size: 0.95rem; border: 1px solid #ced4da; padding: 8px;"></textarea>
+            </div>
+            <button class="btn btn-success w-100 rounded-pill" onclick="handleUploadExam()">儲存考卷</button>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade" id="imageModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-xl modal-dialog-centered">
     <div class="modal-content bg-transparent border-0">
@@ -103,6 +223,7 @@
     </div>
   </div>
 </div>
+
 <div class="modal fade" id="loginModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content p-4" style="border-radius:20px;">
     <h5 class="fw-bold text-success mb-3">會員登入</h5>
     <input type="text" id="loginUser" class="form-control mb-2" placeholder="帳號">
@@ -110,6 +231,7 @@
     <button class="btn btn-success w-100 mb-2" onclick="handleLogin()">登入</button>
     <button class="btn btn-outline-success w-100" data-bs-toggle="modal" data-bs-target="#regModal">註冊</button>
 </div></div></div>
+
 <div class="modal fade" id="regModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content p-4" style="border-radius:20px;">
     <h5 class="fw-bold text-success mb-3">註冊新帳號</h5>
     <input type="text" id="regUser" class="form-control mb-2" placeholder="帳號">
@@ -120,7 +242,13 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-    let loggedInUser = null; let currentImageUrl = ""; let renderTimer = null;
+    let loggedInUser = null;
+    let currentImageUrl = "";
+    let currentQuizQuestions = [];
+    let isProcessing = false;
+    let userFolders = {};
+    let currentFolderTab = "__history__";
+
     document.addEventListener("DOMContentLoaded", () => {
         const savedUser = sessionStorage.getItem("loggedInUser"), savedName = sessionStorage.getItem("navUserName");
         if (savedUser) {
@@ -131,14 +259,25 @@
             document.getElementById('userPill').style.display = 'block';
         }
     });
+
     function showPage(p) {
-        document.getElementById('home-page').style.display = p==='home'?'flex':'none';
-        document.getElementById('result-page').style.display = p==='result'?'block':'none';
-        document.getElementById('log-page').style.display = p==='log'?'block':'none';
-        document.getElementById('quiz-page').style.display = p==='quiz'?'block':'none';
-        document.getElementById('bottom-bar').style.display = p==='home'||p==='result'?'block':'none';
-        document.getElementById('quiz-bottom-bar').style.display = p==='quiz'?'block':'none';
+        const hasChat = document.getElementById('chatFeed').children.length > 0;
+        const target = (p === 'home' && hasChat) ? 'result' : p;
+
+        document.getElementById('home-page').style.display = target==='home'?'flex':'none';
+        document.getElementById('result-page').style.display = target==='result'?'block':'none';
+        document.getElementById('log-page').style.display = target==='log'?'block':'none';
+        document.getElementById('quiz-page').style.display = target==='quiz'?'block':'none';
+        document.getElementById('bottom-bar').style.display = target==='home'||target==='result'?'block':'none';
+        document.getElementById('quiz-bottom-bar').style.display = target==='quiz'?'block':'none';
+
+        // 更新頂部導航列高亮狀態
+        document.querySelectorAll('.nav-pill-btn').forEach(btn => btn.classList.remove('active'));
+        if (target === 'home' || target === 'result') document.getElementById('nav-home').classList.add('active');
+        else if (target === 'quiz') document.getElementById('nav-quiz').classList.add('active');
+        else if (target === 'log') document.getElementById('nav-log').classList.add('active');
     }
+
     async function handleLogin() {
         const u = document.getElementById('loginUser').value, p = document.getElementById('loginPass').value;
         const res = await fetch("http://127.0.0.1:8000/login", { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({username:u, password:p}) });
@@ -150,48 +289,250 @@
             bootstrap.Modal.getInstance(document.getElementById('loginModal')).hide();
         } else { alert("登入失敗"); }
     }
+
     async function handleRegister() {
         const u = document.getElementById('regUser').value, p = document.getElementById('regPass').value, n = document.getElementById('regName').value;
         const res = await fetch("http://127.0.0.1:8000/register", { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({username:u, password:p, name:n}) });
         if(res.ok) { alert("註冊成功"); bootstrap.Modal.getInstance(document.getElementById('regModal')).hide(); }
     }
-    function checkLoginForLog() { if(!loggedInUser) alert("請先登入"); else loadHistory(); }
+
+    function checkLoginForLog() { if(!loggedInUser) alert("請先登入"); else openExamBinder(); }
     function checkLoginForQuiz() { if(!loggedInUser) alert("請先登入"); else loadQuizHistory(); }
-    function renderMath() { if (window.MathJax) { MathJax.typesetClear(); MathJax.typesetPromise().catch(err => console.log(err.message)); } }
-    function showFullImage(src) { document.getElementById('fullSizeImage').src = src; new bootstrap.Modal(document.getElementById('imageModal')).show(); }
+
+    function renderMath(targetElement = null) {
+        if (window.MathJax && window.MathJax.typesetPromise) {
+            const targets = targetElement ? [targetElement] : undefined;
+            MathJax.typesetPromise(targets).catch(err => console.log(err.message));
+        }
+    }
+
+    function showFullImage(src) {
+        document.getElementById('fullSizeImage').src = src;
+        new bootstrap.Modal(document.getElementById('imageModal')).show();
+    }
+
+    function previewQuizImage(input, index) {
+        const previewDiv = document.getElementById(`quiz_preview_${index}`);
+        previewDiv.innerHTML = "";
+        if (input.files && input.files[0]) {
+            const imgUrl = URL.createObjectURL(input.files[0]);
+            previewDiv.innerHTML = `<img src="${imgUrl}" class="history-thumbnail" onclick="showFullImage(this.src)" title="點擊放大檢視">`;
+        }
+    }
+
+    // =========================================================
+    // 考卷百葉夾邏輯
+    // =========================================================
+    async function openExamBinder(targetTab = "__history__") {
+        showPage('log');
+        const res = await fetch(`http://127.0.0.1:8000/get_folders/${loggedInUser}`);
+        userFolders = await res.json();
+        currentFolderTab = targetTab;
+        renderFolderNav();
+        if (currentFolderTab === "__history__") {
+            await loadHistory();
+        } else {
+            renderSubjectExams(currentFolderTab);
+        }
+    }
+
+    function renderFolderNav() {
+        const nav = document.getElementById('folderNav');
+        let html = `<button class="folder-tab ${currentFolderTab === '__history__' ? 'active' : ''}" onclick="switchFolderTab('__history__')">您的學習紀錄</button>`;
+        Object.keys(userFolders).forEach(sub => {
+            html += `<button class="folder-tab ${currentFolderTab === sub ? 'active' : ''}" onclick="switchFolderTab('${sub}')">${sub}</button>`;
+        });
+        html += `<button class="folder-tab-add" data-bs-toggle="modal" data-bs-target="#addSubjectModal">＋ 新增科目</button>`;
+        nav.innerHTML = html;
+    }
+
+    async function switchFolderTab(tabName) {
+        currentFolderTab = tabName;
+        renderFolderNav();
+        if (tabName === "__history__") {
+            document.getElementById('folderPageTitle').innerText = "您的學習紀錄";
+            document.getElementById('openUploadExamBtn').style.display = "none";
+            await loadHistory();
+        } else {
+            document.getElementById('folderPageTitle').innerText = `${tabName} 考卷夾`;
+            document.getElementById('openUploadExamBtn').style.display = "inline-block";
+            renderSubjectExams(tabName);
+        }
+    }
+
+    async function handleAddSubject() {
+        const name = document.getElementById('newSubjectName').value.trim();
+        if (!name) { alert("請輸入科目名稱"); return; }
+        const res = await fetch("http://127.0.0.1:8000/add_subject", {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: loggedInUser, subject: name })
+        });
+        if (res.ok) {
+            document.getElementById('newSubjectName').value = "";
+            bootstrap.Modal.getInstance(document.getElementById('addSubjectModal')).hide();
+            await openExamBinder(name);
+        } else {
+            const err = await res.json();
+            alert(err.detail || "新增失敗");
+        }
+    }
+
+    function openUploadExamModal() {
+        document.getElementById('uploadTargetSubject').innerText = currentFolderTab;
+        document.getElementById('examFileInput').value = "";
+        document.getElementById('examUploadPreview').innerHTML = "";
+        document.getElementById('examTitle').value = "";
+        document.getElementById('examScore').value = "";
+        document.getElementById('examDate').value = new Date().toISOString().split('T')[0];
+        document.getElementById('examUnit').value = "";
+        document.getElementById('examNote').value = "";
+        new bootstrap.Modal(document.getElementById('uploadExamModal')).show();
+    }
+
+    function previewExamUpload(input) {
+        const box = document.getElementById('examUploadPreview');
+        box.innerHTML = "";
+        if (input.files && input.files[0]) {
+            const url = URL.createObjectURL(input.files[0]);
+            box.innerHTML = `<img src="${url}" class="history-thumbnail" style="max-height:120px;">`;
+        }
+    }
+
+    async function handleUploadExam() {
+        const fileInput = document.getElementById('examFileInput');
+        const title = document.getElementById('examTitle').value.trim();
+        if (!fileInput.files[0]) { alert("請選擇考卷圖片！"); return; }
+        if (!title) { alert("請輸入考卷名稱！"); return; }
+
+        const formData = new FormData();
+        formData.append("username", loggedInUser);
+        formData.append("subject", currentFolderTab);
+        formData.append("title", title);
+        formData.append("score", document.getElementById('examScore').value.trim());
+        formData.append("exam_date", document.getElementById('examDate').value);
+        formData.append("unit", document.getElementById('examUnit').value.trim());
+        formData.append("note", document.getElementById('examNote').value.trim());
+        formData.append("file", fileInput.files[0]);
+
+        const res = await fetch("http://127.0.0.1:8000/upload_exam", { method: 'POST', body: formData });
+        if (res.ok) {
+            bootstrap.Modal.getInstance(document.getElementById('uploadExamModal')).hide();
+            await openExamBinder(currentFolderTab);
+        } else {
+            alert("上傳失敗，請稍後再試");
+        }
+    }
+
+    function renderSubjectExams(subject) {
+        const container = document.getElementById('logContent');
+        const exams = (userFolders[subject] || []).slice().reverse();
+        if (exams.length === 0) {
+            container.innerHTML = `<div class="p-4 bg-white rounded text-center text-secondary">目前「${subject}」還沒有考卷，點擊右上角「＋ 上傳考卷」開始整理吧！</div>`;
+            return;
+        }
+        container.innerHTML = exams.map(e => {
+            const scoreHtml = e.score ? `<span class="score-badge ms-2">${e.score} 分</span>` : '';
+            const unitHtml = e.unit ? `<span class="quiz-meta mb-0 ms-2">${e.unit}</span>` : '';
+            const noteHtml = e.note ? `<details class="mt-2"><summary style="cursor:pointer">查看備註</summary><div class="small mt-2 text-dark" style="white-space: pre-wrap;">${e.note}</div></details>` : '';
+            return `
+            <div class="p-3 mb-3 bg-white rounded shadow-sm border-start border-success border-4">
+                <div class="d-flex justify-content-between align-items-center flex-wrap">
+                    <small class="text-secondary">${e.date}</small>
+                    <div>${unitHtml}${scoreHtml}</div>
+                </div>
+                <div class="mt-1 fw-bold fs-5 text-dark">${e.title}</div>
+                <div class="mt-2"><img src="http://127.0.0.1:8000${e.image_url}" class="history-thumbnail" onclick="showFullImage(this.src)" title="點擊放大檢視"></div>
+                ${noteHtml}
+            </div>`;
+        }).join('');
+    }
 
     async function loadHistory() {
-        showPage('log');
+        document.getElementById('folderPageTitle').innerText = "您的學習紀錄";
+        document.getElementById('openUploadExamBtn').style.display = "none";
         const res = await fetch(`http://127.0.0.1:8000/get_history/${loggedInUser}`);
         const data = await res.json();
-        // 學習日誌：全部印出，包含考卷紀錄
-        document.getElementById('logContent').innerHTML = data.reverse().map(h => {
+        const logContainer = document.getElementById('logContent');
+        logContainer.innerHTML = data.reverse().map(h => {
             const imgHtml = h.image_url ? `<div class="mt-2"><img src="http://127.0.0.1:8000${h.image_url}" class="history-thumbnail" onclick="showFullImage(this.src)"></div>` : '';
+            const titleHtml = h.query === "【智慧測驗批改】"
+                ? `<div class="mt-1 fw-bold">【智慧測驗批改】</div>`
+                : `<div class="mt-1"><strong>問：</strong>${h.query}</div>`;
+
             return `
             <div class="p-3 mb-3 bg-white rounded shadow-sm border-start border-success border-4">
                 <small class="text-secondary">${h.time}</small>
-                <div class="mt-1"><strong>問：</strong>${h.query}</div>${imgHtml}
-                <div class="text-danger mt-2"><strong>答：</strong>${h.answer}</div>
-                <details class="mt-1"><summary style="cursor:pointer">查看步驟</summary><div class="small mt-2" style="white-space: pre-wrap;">${h.explanation}</div></details>
+                ${titleHtml}
+                ${imgHtml}
+                <details class="mt-2"><summary style="cursor:pointer">查看步驟</summary><div class="small mt-2" style="white-space: pre-wrap;">${h.explanation}</div></details>
             </div>`;
         }).join('');
-        renderMath();
+        renderMath(logContainer);
+    }
+
+    // =========================================================
+    // 接續對話、智慧出題與串流渲染
+    // =========================================================
+    function createTurnCard(userText, imageSrc = null) {
+        const feed = document.getElementById('chatFeed');
+        const card = document.createElement('div');
+        card.className = 'chat-turn-card';
+
+        const userBox = document.createElement('div');
+        userBox.className = 'user-query-box';
+
+        if (userText) {
+            const textEl = document.createElement('div');
+            textEl.className = 'fw-bold text-dark';
+            textEl.style.whiteSpace = 'pre-wrap';
+            textEl.innerText = userText;
+            userBox.appendChild(textEl);
+        }
+
+        if (imageSrc) {
+            const imgWrap = document.createElement('div');
+            imgWrap.innerHTML = `<img src="${imageSrc}" class="history-thumbnail" onclick="showFullImage(this.src)" title="點擊放大檢視">`;
+            userBox.appendChild(imgWrap);
+        }
+
+        const eqDiv = document.createElement('div');
+        eqDiv.className = 'text-secondary small mb-2';
+        eqDiv.style.whiteSpace = 'pre-wrap';
+
+        const hr = document.createElement('hr');
+
+        const expDiv = document.createElement('div');
+        expDiv.style.lineHeight = '1.8';
+        expDiv.innerText = '正在處理中...';
+
+        card.appendChild(userBox);
+        card.appendChild(eqDiv);
+        card.appendChild(hr);
+        card.appendChild(expDiv);
+        feed.appendChild(card);
+
+        document.getElementById('scroll-area').scrollTop = document.getElementById('scroll-area').scrollHeight;
+        return { eqDiv, expDiv };
     }
 
     async function loadQuizHistory() {
         showPage('quiz');
-        document.getElementById('quiz-step-1').style.display = 'block'; document.getElementById('quiz-step-2').style.display = 'none';
-        document.getElementById('quizConfirmBtn').style.display = 'block'; document.getElementById('quizSubmitBtn').style.display = 'none';
+        document.getElementById('quiz-step-1').style.display = 'block';
+        document.getElementById('quiz-step-2').style.display = 'none';
+        document.getElementById('quizConfirmBtn').style.display = 'block';
+        document.getElementById('quizSubmitBtn').style.display = 'none';
 
         const res = await fetch(`http://127.0.0.1:8000/get_history/${loggedInUser}`);
         const data = await res.json();
-        
-        // 🛡️ 過濾器：濾掉所有「智慧測驗批改」，讓它們不要出現在出題勾選清單
         const filteredData = data.filter(h => h.query !== "【智慧測驗批改】");
-        
-        document.getElementById('quizHistoryList').innerHTML = filteredData.reverse().map((h, index) => {
+        const listEl = document.getElementById('quizHistoryList');
+
+        listEl.innerHTML = filteredData.reverse().map((h, index) => {
             const imgHtml = h.image_url ? `<div class="mt-2"><img src="http://127.0.0.1:8000${h.image_url}" class="history-thumbnail" onclick="showFullImage(this.src)"></div>` : '';
-            
+            const queryTextHtml = (h.query === "[圖片題目]")
+                ? ''
+                : `<div class="mt-1 text-dark">${h.query.substring(0, 50)}${h.query.length > 50 ? '...' : ''}</div>`;
+
             let extractCategory = "無法辨識單元";
             if (h.explanation) {
                 const match = h.explanation.match(/單元分類：\s*([^\n]+)/);
@@ -205,19 +546,20 @@
                 <input class="form-check-input ms-1 mt-2" type="checkbox" value="${extractCategory}" id="hist_${index}" style="transform: scale(1.5);">
                 <label class="form-check-label ms-3 w-100" for="hist_${index}">
                     <div class="quiz-meta">${extractCategory}</div>
-                    <div class="mt-1 text-dark">${h.query.substring(0, 50)}${h.query.length > 50 ? '...' : ''}</div>
+                    ${queryTextHtml}
                     ${imgHtml}
                 </label>
             </div>`;
         }).join('');
-        renderMath();
+        renderMath(listEl);
     }
 
     async function generateQuiz() {
         const checkedBoxes = document.querySelectorAll('#quizHistoryList input:checked');
         if(checkedBoxes.length === 0) { alert("請至少勾選一個概念進行複習！"); return; }
         let categories = Array.from(checkedBoxes).map(cb => cb.value);
-        document.getElementById('quiz-step-1').style.display = 'none'; document.getElementById('quizConfirmBtn').style.display = 'none';
+        document.getElementById('quiz-step-1').style.display = 'none';
+        document.getElementById('quizConfirmBtn').style.display = 'none';
         
         const res = await fetch("http://127.0.0.1:8000/generate_quiz", {
             method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ categories: categories })
@@ -230,89 +572,199 @@
             return;
         }
 
-        document.getElementById('quizQuestionsArea').innerHTML = questions.map((q, i) => `
+        currentQuizQuestions = questions;
+        const quizArea = document.getElementById('quizQuestionsArea');
+        quizArea.innerHTML = questions.map((q, i) => `
         <div class="quiz-card" id="qcard_${i}">
             <div class="quiz-meta">${q.category}</div>
             <p class="fs-5" id="quiz_q_${i}">${q.question_text}</p>
             <textarea class="form-control mb-2" id="quiz_ans_${i}" rows="3" placeholder="請在此輸入您的計算過程與答案..."></textarea>
-            <input type="file" class="form-control form-control-sm text-secondary" id="quiz_file_${i}" accept="image/*">
-            <input type="hidden" id="quiz_sol_${i}" value="${q.detailed_solution || '無標準詳解'}">
+            <input type="file" class="form-control form-control-sm text-secondary" id="quiz_file_${i}" accept="image/*" onchange="previewQuizImage(this, ${i})">
+            <div id="quiz_preview_${i}" class="mt-2"></div>
         </div>`).join('');
 
-        document.getElementById('quiz-step-2').style.display = 'block'; document.getElementById('quizSubmitBtn').style.display = 'block';
+        document.getElementById('quiz-step-2').style.display = 'block';
+        document.getElementById('quizSubmitBtn').style.display = 'block';
         document.getElementById('scroll-area').scrollTop = 0;
+        renderMath(quizArea);
     }
 
     async function submitQuiz() {
-        const cards = document.querySelectorAll('.quiz-card');
         const formData = new FormData();
         const answersArray = [];
-        for (let i = 0; i < cards.length; i++) {
+        for (let i = 0; i < currentQuizQuestions.length; i++) {
             answersArray.push({
-                question_text: document.getElementById(`quiz_q_${i}`).innerText,
-                detailed_solution: document.getElementById(`quiz_sol_${i}`).value,
+                question_text: currentQuizQuestions[i].question_text,
+                detailed_solution: currentQuizQuestions[i].detailed_solution || '無標準詳解',
                 text_answer: document.getElementById(`quiz_ans_${i}`).value
             });
             const fileInput = document.getElementById(`quiz_file_${i}`);
-            if (fileInput && fileInput.files[0]) formData.append(`file_${i}`, fileInput.files[0]);
+            if (fileInput && fileInput.files[0]) {
+                formData.append(`file_${i}`, fileInput.files[0]);
+            }
         }
         formData.append("answers", JSON.stringify(answersArray));
-        showPage('result'); document.getElementById('loader').style.display = 'block';
-        document.getElementById('explanationText').innerText = "AI 老師正在九步驟嚴謹運算中，這可能需要一點時間...\n\n";
+
+        for (let i = 0; i < currentQuizQuestions.length; i++) {
+            const fileInput = document.getElementById(`quiz_file_${i}`);
+            const previewDiv = document.getElementById(`quiz_preview_${i}`);
+            if (fileInput) fileInput.value = "";
+            if (previewDiv) previewDiv.innerHTML = "";
+        }
+
+        showPage('result');
+        const loader = document.getElementById('loader');
+        loader.innerText = "AI 老師正在批改考卷中...";
+        loader.style.display = 'block';
+
+        const { eqDiv, expDiv } = createTurnCard("【智慧測驗批改】");
+        expDiv.innerText = "AI 老師正在九步驟嚴謹運算中，這可能需要一點時間...\n\n";
         
         const res = await fetch("http://127.0.0.1:8000/grade_quiz", { method: 'POST', body: formData });
-        await handleStream(res, "【智慧測驗批改】");
-        document.getElementById('loader').style.display = 'none';
+        await handleStream(res, "【智慧測驗批改】", eqDiv, expDiv);
+        loader.style.display = 'none';
     }
 
-    async function handleStream(res, originalQuery) {
+    async function handleStream(res, originalQuery, eqDiv, expDiv) {
         const reader = res.body.getReader(), decoder = new TextDecoder();
         let fullExp = "", finalAns = "";
-        
-        while(true) {
-            const {done, value} = await reader.read(); if(done) break;
-            const chunk = decoder.decode(value, {stream: true});
-            if(chunk.includes("--SEP--")) {
+        let pendingBuffer = "";
+
+        expDiv.innerHTML = "";
+        const activeDiv = document.createElement('div');
+        activeDiv.className = 'stream-active';
+        expDiv.appendChild(activeDiv);
+
+        function commitBlock(text) {
+            if (!text.trim()) return;
+            const blockDiv = document.createElement('div');
+            blockDiv.className = 'stream-block';
+            blockDiv.innerHTML = marked.parse(text);
+            expDiv.insertBefore(blockDiv, activeDiv);
+            renderMath(blockDiv);
+        }
+
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            const chunk = decoder.decode(value, { stream: true });
+            let textPiece = "";
+
+            if (chunk.includes("--SEP--")) {
                 const parts = chunk.split("--SEP--\n");
                 const m = JSON.parse(parts[0]);
                 finalAns = m.answer;
-                if(m.image_url) currentImageUrl = m.image_url;
-                document.getElementById('translatedEq').innerText = m.translated_eq;
-                fullExp += (parts[1] || "");
-            } else { 
-                fullExp += chunk; 
+                if (m.image_url) currentImageUrl = m.image_url;
+                eqDiv.innerText = m.translated_eq;
+                renderMath(eqDiv);
+                textPiece = parts[1] || "";
+            } else {
+                textPiece = chunk;
             }
-            document.getElementById('explanationText').innerHTML = marked.parse(fullExp);
-            document.getElementById('scroll-area').scrollTop = document.getElementById('scroll-area').scrollHeight;
-            if ((fullExp.match(/\$/g) || []).length % 2 === 0) {
-                clearTimeout(renderTimer); renderTimer = setTimeout(() => { renderMath(); }, 150); 
+
+            textPiece = textPiece
+                .replace(/\\\[/g, '$$')
+                .replace(/\\\]/g, '$$')
+                .replace(/\\\(/g, '$')
+                .replace(/\\\)/g, '$');
+
+            fullExp += textPiece;
+            pendingBuffer += textPiece;
+
+            let newlineIdx = pendingBuffer.lastIndexOf('\n');
+            if (newlineIdx !== -1) {
+                const candidate = pendingBuffer.slice(0, newlineIdx + 1);
+                const blockMathClosed = ((candidate.match(/\$\$/g) || []).length % 2 === 0);
+                const inlineMathClosed = ((candidate.replace(/\$\$/g, '').match(/\$/g) || []).length % 2 === 0);
+                if (blockMathClosed && inlineMathClosed) {
+                    commitBlock(candidate);
+                    pendingBuffer = pendingBuffer.slice(newlineIdx + 1);
+                }
+            }
+
+            const scrollArea = document.getElementById('scroll-area');
+            const isNearBottom = (scrollArea.scrollHeight - scrollArea.scrollTop - scrollArea.clientHeight) < 150;
+            activeDiv.textContent = pendingBuffer;
+            if (isNearBottom) {
+                scrollArea.scrollTop = scrollArea.scrollHeight;
             }
         }
-        renderMath();
-        
-        if(loggedInUser) {
-            fetch("http://127.0.0.1:8000/save_history", {
-                method:'POST', headers:{'Content-Type':'application/json'},
-                body:JSON.stringify({ username: loggedInUser, query: originalQuery, answer: finalAns, explanation: fullExp, image_url: currentImageUrl })
+
+        if (pendingBuffer.trim()) {
+            commitBlock(pendingBuffer);
+        }
+        activeDiv.remove();
+
+        if (loggedInUser) {
+            await fetch("http://127.0.0.1:8000/save_history", {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: loggedInUser, query: originalQuery, answer: finalAns, explanation: fullExp, image_url: currentImageUrl })
             });
-            currentImageUrl = ""; 
+            currentImageUrl = "";
         }
     }
-    
+
     async function askTutor() {
-        const q = document.getElementById('mathInput').value; if(!q) return;
-        currentImageUrl = ""; showPage('result'); document.getElementById('loader').style.display = 'block'; document.getElementById('explanationText').innerText = "";
-        const res = await fetch("http://127.0.0.1:8000/solve", { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({query:q}) });
-        await handleStream(res, q);
-        document.getElementById('loader').style.display = 'none'; document.getElementById('mathInput').value = "";
+        if (isProcessing) { alert("目前正在處理題目中，請稍候..."); return; }
+        const q = document.getElementById('mathInput').value.trim();
+        if (!q) return;
+
+        isProcessing = true;
+        currentImageUrl = "";
+        document.getElementById('mathInput').value = "";
+        showPage('result');
+
+        const loader = document.getElementById('loader');
+        loader.innerText = "思考中...";
+        loader.style.display = 'block';
+
+        const { eqDiv, expDiv } = createTurnCard("問：" + q);
+
+        try {
+            const res = await fetch("http://127.0.0.1:8000/solve", {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: q })
+            });
+            await handleStream(res, q, eqDiv, expDiv);
+        } finally {
+            loader.style.display = 'none';
+            isProcessing = false;
+        }
     }
-    async function uploadImage(input) {
-        if (!input.files[0]) return;
-        const formData = new FormData(); formData.append("file", input.files[0]);
-        currentImageUrl = ""; showPage('result'); document.getElementById('loader').style.display = 'block'; document.getElementById('explanationText').innerText = "正在辨識算式...";
-        const res = await fetch("http://127.0.0.1:8000/ocr_solve", { method: 'POST', body: formData });
-        await handleStream(res, "[圖片題目]");
-        document.getElementById('loader').style.display = 'none'; input.value = "";
+
+    async function uploadImages(input) {
+        if (isProcessing) { alert("目前正在處理題目中，請稍候..."); input.value = ""; return; }
+        const files = Array.from(input.files);
+        if (files.length === 0) return;
+
+        isProcessing = true;
+        showPage('result');
+        const loader = document.getElementById('loader');
+        loader.style.display = 'block';
+
+        try {
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                currentImageUrl = "";
+                loader.innerText = `正在處理第 ${i + 1} / ${files.length} 張圖片（辨識 ➔ 解題 ➔ 分類）...`;
+
+                const localImgUrl = URL.createObjectURL(file);
+                const title = files.length > 1 ? `【圖片題目 ${i + 1} / ${files.length}】` : `【圖片題目】`;
+                const { eqDiv, expDiv } = createTurnCard(title, localImgUrl);
+                expDiv.innerText = "正在辨識算式...";
+
+                const formData = new FormData();
+                formData.append("file", file);
+
+                const res = await fetch("http://127.0.0.1:8000/ocr_solve", {
+                    method: 'POST', body: formData
+                });
+                await handleStream(res, "[圖片題目]", eqDiv, expDiv);
+            }
+        } finally {
+            loader.style.display = 'none';
+            input.value = "";
+            isProcessing = false;
+        }
     }
 </script>
 </body>

@@ -178,6 +178,26 @@ async def generate_quiz_endpoint(data: dict = Body(...)):
             if quota == 0:
                 continue
             available_problems = db.query(Problem).filter(Problem.category == category).all()
+            
+            # 專題 Demo 鎖定：點選 01 乘法公式時，只從已備妥手寫圖片的 11 題中抽選
+            if category == "國二上-1-1-乘法公式":
+                DEMO_01_KEYWORDS = [
+                    "18 \\times 97",
+                    "1993.5",
+                    "甲木板",
+                    "388^2",
+                    "(-x+y)^2",
+                    "299^2 = A + 1",
+                    "(2x-y)^2",
+                    "(a+b)^2=7",
+                    "大圓半徑為 $39$",
+                    "阿土伯",
+                    "小億"
+                ]
+                available_problems = [
+                    p for p in available_problems
+                    if any(kw in p.question_text for kw in DEMO_01_KEYWORDS)
+                ]
             if available_problems:
                 actual_quota = min(quota, len(available_problems))
                 selected = random.sample(available_problems, actual_quota)
@@ -231,26 +251,29 @@ async def grade_quiz_endpoint(
                     yield "**【手寫辨識結果】**：未上傳圖片\n\n"
                 
                 # ----------------------------------------------------
-                # 第二步：呼叫法官 (Judge)
+                # 第二步：呼叫法官 (Judge) 判定對錯（加入未作答防呆）
                 # ----------------------------------------------------
-                yield "*⚖️ 老師正在嚴格判定對錯...*\n\n"
-                judge_result = await process_quiz_judge(
-                    item['question_text'], item['detailed_solution'], ocr_text, item['text_answer']
-                )
+                has_text = bool(item.get('text_answer', '').strip())
+                if not img_bytes and not has_text:
+                    judge_result = "這題得到0分。（未作答）"
+                else:
+                    yield "*⚖️ 老師正在嚴格判定對錯...*\n\n"
+                    judge_result = await process_quiz_judge(
+                        item['question_text'], item['detailed_solution'], ocr_text, item['text_answer']
+                    )
                 yield f"**【判定結果】**：{judge_result}\n\n"
                 
                 # ----------------------------------------------------
-                # 第三步：條件觸發導師 (Explain) - 只有錯才啟動
+                # 第三步：呼叫導師 (Explain) 輸出正確詳解 (無條件執行)
                 # ----------------------------------------------------
-                if "0分" in judge_result or "0" in judge_result:
-                    yield "*📝 診斷錯誤原因與詳細教學...*\n\n"
-                    streamer = process_quiz_explain(
-                        item['question_text'], item['detailed_solution'], ocr_text, item['text_answer']
-                    )
-                    for chunk in streamer:
-                        if chunk:
-                            yield chunk
-                            await asyncio.sleep(0.01)
+                yield "*📝 老師為您提供完整的正確解答流程，請對照參考...*\n\n"
+                streamer = process_quiz_explain(
+                    item['question_text'], item['detailed_solution'], ocr_text, item['text_answer']
+                )
+                for chunk in streamer:
+                    if chunk:
+                        yield chunk
+                        await asyncio.sleep(0.01)
                 
                 yield "\n\n<br><br>\n\n"
 
@@ -258,3 +281,71 @@ async def grade_quiz_endpoint(
     except Exception as e:
         print(f"❌ 發生異常: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
+
+# =========================================================
+# 考卷百葉夾：科目管理與考卷上傳
+# =========================================================
+@app.get("/get_folders/{username}")
+async def get_folders(username: str):
+    users = load_users()
+    user = next((u for u in users if u['username'] == username), None)
+    if not user:
+        return {}
+    return user.get("folders", {})
+
+@app.post("/add_subject")
+async def add_subject(data: dict = Body(...)):
+    username = data.get("username")
+    subject = data.get("subject", "").strip()
+    if not subject:
+        raise HTTPException(status_code=400, detail="科目名稱不能為空")
+    users = load_users()
+    for u in users:
+        if u['username'] == username:
+            if "folders" not in u:
+                u["folders"] = {}
+            if subject in u["folders"]:
+                raise HTTPException(status_code=400, detail="該科目已存在")
+            u["folders"][subject] = []
+            break
+    save_users(users)
+    return {"status": "success"}
+
+@app.post("/upload_exam")
+async def upload_exam(
+    username: str = Form(...),
+    subject: str = Form(...),
+    title: str = Form(...),
+    score: str = Form(""),
+    exam_date: str = Form(""),
+    unit: str = Form(""),
+    note: str = Form(""),
+    file: UploadFile = File(...)
+):
+    ext = file.filename.split(".")[-1]
+    timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
+    unique_name = f"exam_{timestamp}_{random.randint(100,999)}.{ext}"
+    file_path = os.path.join(UPLOAD_DIR, unique_name)
+
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    users = load_users()
+    for u in users:
+        if u['username'] == username:
+            if "folders" not in u:
+                u["folders"] = {}
+            if subject not in u["folders"]:
+                u["folders"][subject] = []
+            u["folders"][subject].append({
+                "title": title,
+                "score": score,
+                "date": exam_date or datetime.now().strftime("%Y-%m-%d"),
+                "unit": unit,
+                "note": note,
+                "image_url": "/" + file_path,
+                "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            })
+            break
+    save_users(users)
+    return {"status": "success"}
